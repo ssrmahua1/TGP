@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Johnson Controls - Gate Pass Generator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+
+        /* Custom Print Styles for Exact A4 Fit */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 8mm;
+            }
+            body {
+                background-color: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-container {
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .gate-pass-sheet {
+                width: 100% !important;
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .pass-copy {
+                page-break-inside: avoid;
+                border: 1.5px solid #000 !important;
+            }
+            /* Force background colors and borders to print */
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+
+        /* Screen Preview A4 Paper styling */
+        .gate-pass-sheet {
+            background: #ffffff;
+            width: 100%;
+            max-width: 210mm;
+            margin: 0 auto;
+            box-sizing: border-box;
+        }
+
+        .pass-copy {
+            position: relative;
+            border: 1.5px solid #1e293b;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        .pass-table th, .pass-table td {
+            border: 1px solid #000;
+            padding: 5px 8px;
+            font-size: 11px;
+        }
+
+        .dotted-line {
+            border-bottom: 1px dotted #333;
+            display: inline-block;
+            min-height: 15px;
+            line-height: 1.2;
+        }
+
+        /* Checkbox styling for Gate Pass */
+        .pass-checkbox {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 13px;
+            height: 13px;
+            border: 1.2px solid #000;
+            font-size: 10px;
+            font-weight: bold;
+            line-height: 1;
+            margin-right: 3px;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- Main App Container -->
+    <div class="min-h-screen flex flex-col lg:flex-row">
+
+        <!-- LEFT SIDE: Control Panel / Input Form (Hidden during print) -->
+        <aside class="no-print w-full lg:w-[430px] xl:w-[460px] bg-white border-r border-slate-200 p-4 sm:p-6 overflow-y-auto lg:h-screen lg:sticky lg:top-0 shadow-sm z-10">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-200">
+                <div>
+                    <h1 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-[#00539B] inline-block"></span>
+                        JCI Gate Pass Filler
+                    </h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Triune Lumina, Noida &bull; Live A4 Preview</p>
+                </div>
+            </div>
+
+            <!-- Action Buttons Top -->
+            <div class="grid grid-cols-2 gap-2.5 mb-5">
+                <button type="button" onclick="window.print()" class="flex items-center justify-center gap-2 bg-[#00539B] hover:bg-[#003f7a] text-white font-semibold py-2.5 px-3 rounded-lg text-sm shadow transition active:scale-[0.98]">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2m-2-4H8v8h8v-8z"></path></svg>
+                    Print / Save PDF
+                </button>
+                <button type="button" id="resetBtn" class="flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 px-3 rounded-lg text-sm border border-slate-300 transition active:scale-[0.98]">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    Reset Form
+                </button>
+            </div>
+
+            <!-- Form Fields -->
+            <form id="gatePassForm" class="space-y-4">
+                
+                <!-- Basic Details Card -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Basic Information</h2>
+                    
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Sr. No.</label>
+                            <input type="text" id="srNo" placeholder="e.g. 001" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Date</label>
+                            <input type="date" id="dateInput" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Time</label>
+                            <input type="time" id="timeInput" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        </div>
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Movement Type</label>
+                            <div class="flex items-center gap-3 h-[34px]">
+                                <label class="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                                    <input type="radio" name="movement" value="IN" class="accent-[#00539B] w-4 h-4">
+                                    IN SIDE
+                                </label>
+                                <label class="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                                    <input type="radio" name="movement" value="OUT" checked class="accent-[#00539B] w-4 h-4">
+                                    OUT SIDE
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Company</label>
+                        <input type="text" id="company" value="Johnson Controls (I) Pvt. Ltd." class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Project</label>
+                        <input type="text" id="project" value="Triune Lumina, Noida" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-blue-900 bg-blue-50/40 focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Site Engg. Name</label>
+                            <input type="text" id="siteEngg" placeholder="Engineer Name" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Mob. No.</label>
+                            <input type="tel" id="mobNo" placeholder="10-digit mobile" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Carrier Details Card -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Authorization</h2>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Please allow Mr.</label>
+                        <input type="text" id="allowMr" placeholder="Person carrying material" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">of M/s</label>
+                        <input type="text" id="ofMs" placeholder="Vendor / Contractor Name" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- Material Details (5 Rows) -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Material Details (Max 5 Items)</h2>
+                    
+                    <div class="grid grid-cols-12 gap-1.5 text-[11px] font-bold text-slate-500 px-0.5">
+                        <div class="col-span-1">#</div>
+                        <div class="col-span-5">Item Description</div>
+                        <div class="col-span-3">Qty</div>
+                        <div class="col-span-3">Remarks</div>
+                    </div>
+
+                    <div id="materialInputs" class="space-y-2">
+                        <!-- Dynamically generated rows 1 to 5 by JS -->
+                    </div>
+                </div>
+
+                <!-- Optional Signatories Card -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Signatory Names (Optional)</h2>
+                    <div class="grid grid-cols-1 gap-2">
+                        <input type="text" id="sigCarried" placeholder="Material Carried By (Name)" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                        <input type="text" id="sigSecurity" placeholder="Security Check (Name)" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                        <input type="text" id="sigEngg" placeholder="Sign of Engg./EHS (Name)" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- Optional Background Scan Overlay -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Optional Background Image</h2>
+                    <p class="text-[11px] text-slate-500">If you have a scanned image of the gate pass in your folder, select it here to overlay:</p>
+                    <input type="file" id="bgImageUpload" accept="image/*" class="text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 w-full">
+                    <button type="button" id="clearBgBtn" class="hidden text-xs text-red-600 hover:underline font-medium">Remove Background Image</button>
+                </div>
+            </form>
+        </aside>
+
+        <!-- RIGHT SIDE: Live A4 Preview & Print Area -->
+        <main class="print-container flex-1 p-4 sm:p-6 lg:p-8 flex justify-center items-start overflow-x-auto">
+            <div class="gate-pass-sheet shadow-xl rounded-sm p-3 sm:p-5 space-y-0">
+
+                <!-- ==================== COPY 1: ORIGINAL COPY ==================== -->
+                <div class="pass-copy p-4 sm:p-5 bg-white text-black" data-copy="original">
+                    <!-- Header -->
+                    <div class="flex justify-between items-start border-b border-black pb-2 mb-2">
+                        <!-- Johnson Controls Logo SVG -->
+                        <div class="flex items-center gap-3">
+                            <div class="w-24 sm:w-28 flex-shrink-0">
+                                <svg viewBox="0 0 180 58" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto">
+                                    <!-- Iconic Green & Blue Swirl Accent -->
+                                    <path d="M12 36 C12 20, 32 8, 55 12 C40 16, 26 24, 22 38 Z" fill="#009639"/>
+                                    <path d="M6 42 C8 22, 34 2, 68 8 C46 12, 24 22, 16 42 Z" fill="#00539B" opacity="0.9"/>
+                                    <text x="16" y="34" font-family="Arial, sans-serif" font-weight="800" font-size="22" fill="#00539B" letter-spacing="-0.5">Johnson</text>
+                                    <text x="20" y="52" font-family="Arial, sans-serif" font-weight="800" font-size="22" fill="#009639" letter-spacing="-0.5">Controls</text>
+                                </svg>
+                            </div>
+                            <div class="leading-tight border-l border-slate-300 pl-3">
+                                <div class="text-sm sm:text-base font-bold text-black">Johnson Controls (I) Pvt. Ltd.</div>
+                                <div class="text-[10px] sm:text-[11px] text-gray-800">Chimes Building, First Floor, Sector 44,</div>
+                                <div class="text-[10px] sm:text-[11px] text-gray-800">Gurgaon-122003, Haryana, India</div>
+                                <div class="text-[10px] sm:text-[11px] font-semibold text-gray-900">Tel: +91 (124) 603 2400</div>
+                            </div>
+                        </div>
+                        <!-- Copy Badge -->
+                        <div class="border border-black px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase whitespace-nowrap">
+                            ORIGINAL COPY
+                        </div>
+                    </div>
+
+                    <!-- Title -->
+                    <div class="text-center my-2">
+                        <span class="inline-block border-2 border-black px-6 py-0.5 text-sm font-extrabold tracking-widest uppercase">
+                            GATE PASS
+                        </span>
+                    </div>
+
+                    <!-- Metadata Grid -->
+                    <div class="grid grid-cols-12 gap-x-4 gap-y-1.5 text-[11px] mt-2.5 mb-2">
+                        <div class="col-span-7 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Sr. No.</span>
+                            <span class="dotted-line flex-1 font-semibold px-1" data-bind="srNo"></span>
+                        </div>
+                        <div class="col-span-5 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Date</span>
+                            <span class="dotted-line flex-1 font-semibold px-1" data-bind="dateFormatted"></span>
+                        </div>
+
+                        <div class="col-span-7 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Company</span>
+                            <span class="dotted-line flex-1 font-semibold px-1" data-bind="company">Johnson Controls (I) Pvt. Ltd.</span>
+                        </div>
+                        <div class="col-span-5 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Time</span>
+                            <span class="dotted-line flex-1 font-semibold px-1" data-bind="timeFormatted"></span>
+                        </div>
+
+                        <div class="col-span-12 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Project</span>
+                            <span class="dotted-line flex-1 font-bold px-1" data-bind="project">Triune Lumina, Noida</span>
+                        </div>
+
+                        <div class="col-span-7 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Site Engg. Name</span>
+                            <span class="dotted-line flex-1 font-semibold px-1" data-bind="siteEngg"></span>
+                        </div>
+                        <div class="col-span-5 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Mob. No.</span>
+                            <span class="dotted-line flex-1 font-semibold px-1" data-bind="mobNo"></span>
+                        </div>
+                    </div>
+
+                    <!-- Statement Line -->
+                    <div class="text-[11px] leading-relaxed my-2.5 space-y-1">
+                        <div class="flex flex-wrap items-end gap-1">
+                            <span>Please allow Mr.</span>
+                            <span class="dotted-line flex-1 min-w-[120px] font-semibold px-1" data-bind="allowMr"></span>
+                            <span>of M/s</span>
+                            <span class="dotted-line flex-1 min-w-[120px] font-semibold px-1" data-bind="ofMs"></span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <span class="inline-flex items-center font-bold">
+                                <span class="pass-checkbox" data-check="IN"></span> IN SIDE
+                            </span>
+                            <span>/</span>
+                            <span class="inline-flex items-center font-bold">
+                                <span class="pass-checkbox" data-check="OUT">&#10003;</span> OUT SIDE
+                            </span>
+                            <span>to take the following material of our site.</span>
+                        </div>
+                    </div>
+
+                    <!-- Material Table -->
+                    <table class="pass-table w-full border-collapse mt-2">
+                        <thead>
+                            <tr class="bg-slate-100">
+                                <th class="w-12 text-center font-bold">Sr. No.</th>
+                                <th class="text-left font-bold">Items</th>
+                                <th class="w-24 text-center font-bold">Quantity</th>
+                                <th class="w-36 text-left font-bold">Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody data-table-body>
+                            <!-- Rows 1-5 populated by JS -->
+                        </tbody>
+                    </table>
+
+                    <!-- Signatures Row -->
+                    <div class="grid grid-cols-3 gap-4 mt-8 pt-2 text-center text-[11px]">
+                        <div class="flex flex-col justify-between min-h-[48px]">
+                            <div class="text-[10px] font-semibold text-gray-800 h-4" data-bind="sigCarried"></div>
+                            <div class="border-t border-black pt-1">
+                                <div class="font-bold">Material Carried By</div>
+                                <div class="text-[9px] text-gray-700">Name &amp; Signature</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col justify-between min-h-[48px]">
+                            <div class="text-[10px] font-semibold text-gray-800 h-4" data-bind="sigSecurity"></div>
+                            <div class="border-t border-black pt-1">
+                                <div class="font-bold">Security Check</div>
+                                <div class="text-[9px] text-gray-700">Name &amp; Signature</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col justify-between min-h-[48px]">
+                            <div class="text-[10px] font-semibold text-gray-800 h-4" data-bind="sigEngg"></div>
+                            <div class="border-t border-black pt-1">
+                                <div class="font-bold">Sign of Engg./EHS</div>
+                                <div class="text-[9px] text-gray-700">Name &amp; Signature</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dashed Cut Line -->
+                <div class="relative flex items-center justify-center my-4 py-1">
+                    <div class="w-full border-t border-dashed border-gray-500"></div>
+                    <span class="bg-white px-2 text-[9px] text-gray-500 uppercase tracking-widest absolute">&#9986; Cut Here</span>
+                </div>
+
+                <!-- ==================== COPY 2: DUPLICATE COPY ==================== -->
+                <div class="pass-copy p-4 sm:p-5 bg-white text-black" data-copy="duplicate">
+                    <!-- Header -->
+                    <div class="flex justify-between items-start border-b border-black pb-2 mb-2">
+                        <!-- Johnson Controls Logo SVG -->
+                        <div class="flex items-center gap-3">
+                            <div class="w-24 sm:w-28 flex-shrink-0">
+                                <svg viewBox="0 0 180 58" xmlns="http://www.w3.org/2000/svg" class="w-full h-auto">
+                                    <path d="M12 36 C12 20, 32 8, 55 12 C40 16, 26 24, 22 38 Z" fill="#009639"/>
+                                    <path d="M6 42 C8 22, 34 2, 68 8 C46 12, 24 22, 16 42 Z" fill="#00539B" opacity="0.9"/>
+                                    <text x="16" y="34" font-family="Arial, sans-serif" font-weight="800" font-size="22" fill="#00539B" letter-spacing="-0.5">Johnson</text>
+                                    <text x="20" y="52" font-family="Arial, sans-serif" font-weight="800" font-size="22" fill="#009639" letter-spacing="-0.5">Controls</text>
+                                </svg>
+                            </div>
+                            <div class="leading-tight border-l border-slate-300 pl-3">
+                                <div class="text-sm sm:text-base font-bold text-black">Johnson Controls (I) Pvt. Ltd.</div>
+                                <div class="text-[10px] sm:text-[11px] text-gray-800">Chimes Building, First Floor, Sector 44,</div>
+                                <div class="text-[10px] sm:text-[11px] text-gray-800">Gurgaon-122003, Haryana, India</div>
+                                <div class="text-[10px] sm:text-[11px] font-semibold text-gray-900">Tel: +91 (124) 603 2400</div>
+                            </div>
+                        </div>
+                        <!-- Copy Badge -->
+                        <div class="border border-black px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase whitespace-nowrap">
+                            DUPLICATE COPY
+                        </div>
+                    </div>
+
+                    <!-- Title -->
+                    <div class="text-center my-2">
+                        <span class="inline-block border-2 border-black px-6 py-0.5 text-sm font-extrabold tracking-widest uppercase">
+                            GATE PASS
+                        </span>
+                    </div>
+
+                    <!-- Metadata Grid -->
+                    <div class="grid grid-cols-12 gap-x-4 gap-y-1.5 text-[11px] mt-2.5 mb-2">
+                        <div class="col-span-7 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Sr. No.</span>
+                            <span class="dotted-line flex-1 font-semibold px-1" data-bind="srNo"></span>
+                        </div>
+                        <div class="col-span-5 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Date</span>
+                            <span class="dotted-line flex-1 font-semibold px-1" data-bind="dateFormatted"></span>
+                        </div>
+
+                        <div class="col-span-7 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Company</span>
+                            <span class="dotted-line flex-1 font-semibold px-1" data-bind="company">Johnson Controls (I) Pvt. Ltd.</span>
+                        </div>
+                        <div class="col-span-5 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Time</span>
+                            <span class="dotted-line flex-1 font-semibold px-1" data-bind="timeFormatted"></span>
+                        </div>
+
+                        <div class="col-span-12 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Project</span>
+                            <span class="dotted-line flex-1 font-bold px-1" data-bind="project">Triune Lumina, Noida</span>
+                        </div>
+
+                        <div class="col-span-7 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Site Engg. Name</span>
+                            <span class="dotted-line flex-1 font-semibold px-1" data-bind="siteEngg"></span>
+                        </div>
+                        <div class="col-span-5 flex items-end gap-1.5">
+                            <span class="font-bold whitespace-nowrap">Mob. No.</span>
+                            <span class="dotted-line flex-1 font-semibold px-1" data-bind="mobNo"></span>
+                        </div>
+                    </div>
+
+                    <!-- Statement Line -->
+                    <div class="text-[11px] leading-relaxed my-2.5 space-y-1">
+                        <div class="flex flex-wrap items-end gap-1">
+                            <span>Please allow Mr.</span>
+                            <span class="dotted-line flex-1 min-w-[120px] font-semibold px-1" data-bind="allowMr"></span>
+                            <span>of M/s</span>
+                            <span class="dotted-line flex-1 min-w-[120px] font-semibold px-1" data-bind="ofMs"></span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <span class="inline-flex items-center font-bold">
+                                <span class="pass-checkbox" data-check="IN"></span> IN SIDE
+                            </span>
+                            <span>/</span>
+                            <span class="inline-flex items-center font-bold">
+                                <span class="pass-checkbox" data-check="OUT">&#10003;</span> OUT SIDE
+                            </span>
+                            <span>to take the following material of our site.</span>
+                        </div>
+                    </div>
+
+                    <!-- Material Table -->
+                    <table class="pass-table w-full border-collapse mt-2">
+                        <thead>
+                            <tr class="bg-slate-100">
+                                <th class="w-12 text-center font-bold">Sr. No.</th>
+                                <th class="text-left font-bold">Items</th>
+                                <th class="w-24 text-center font-bold">Quantity</th>
+                                <th class="w-36 text-left font-bold">Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody data-table-body>
+                            <!-- Rows 1-5 populated by JS -->
+                        </tbody>
+                    </table>
+
+                    <!-- Signatures Row -->
+                    <div class="grid grid-cols-3 gap-4 mt-8 pt-2 text-center text-[11px]">
+                        <div class="flex flex-col justify-between min-h-[48px]">
+                            <div class="text-[10px] font-semibold text-gray-800 h-4" data-bind="sigCarried"></div>
+                            <div class="border-t border-black pt-1">
+                                <div class="font-bold">Material Carried By</div>
+                                <div class="text-[9px] text-gray-700">Name &amp; Signature</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col justify-between min-h-[48px]">
+                            <div class="text-[10px] font-semibold text-gray-800 h-4" data-bind="sigSecurity"></div>
+                            <div class="border-t border-black pt-1">
+                                <div class="font-bold">Security Check</div>
+                                <div class="text-[9px] text-gray-700">Name &amp; Signature</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col justify-between min-h-[48px]">
+                            <div class="text-[10px] font-semibold text-gray-800 h-4" data-bind="sigEngg"></div>
+                            <div class="border-t border-black pt-1">
+                                <div class="font-bold">Sign of Engg./EHS</div>
+                                <div class="text-[9px] text-gray-700">Name &amp; Signature</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <script>
+        /**
+         * Initializes the 5 material input rows and live preview table rows
+         */
+        function initMaterialRows() {
+            const inputContainer = document.getElementById('materialInputs');
+            const tableBodies = document.querySelectorAll('[data-table-body]');
+
+            inputContainer.innerHTML = '';
+            tableBodies.forEach(tbody => tbody.innerHTML = '');
+
+            for (let i = 1; i <= 5; i++) {
+                // Create Form Input Row
+                const row = document.createElement('div');
+                row.className = 'grid grid-cols-12 gap-1.5 items-center';
+                row.innerHTML = `
+                    <div class="col-span-1 text-xs font-semibold text-slate-500 text-center">${i}</div>
+                    <div class="col-span-5">
+                        <input type="text" data-mat-row="${i}" data-mat-col="item" placeholder="Item ${i}" class="w-full rounded-md border border-slate-300 px-2 py-1 text-xs focus:ring-1 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div class="col-span-3">
+                        <input type="text" data-mat-row="${i}" data-mat-col="qty" placeholder="Qty" class="w-full rounded-md border border-slate-300 px-2 py-1 text-xs focus:ring-1 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div class="col-span-3">
+                        <input type="text" data-mat-row="${i}" data-mat-col="remarks" placeholder="Remarks" class="w-full rounded-md border border-slate-300 px-2 py-1 text-xs focus:ring-1 focus:ring-blue-500 outline-none">
+                    </div>
+                `;
+                inputContainer.appendChild(row);
+
+                // Create Preview Table Rows for both copies
+                tableBodies.forEach(tbody => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="text-center font-medium h-[24px]">${i}</td>
+                        <td data-cell="${i}-item"></td>
+                        <td class="text-center" data-cell="${i}-qty"></td>
+                        <td data-cell="${i}-remarks"></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            // Attach listeners to material inputs
+            document.querySelectorAll('[data-mat-row]').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const r = e.target.dataset.matRow;
+                    const c = e.target.dataset.matCol;
+                    const val = e.target.value;
+                    document.querySelectorAll(`[data-cell="${r}-${c}"]`).forEach(td => {
+                        td.textContent = val;
+                    });
+                });
+            });
+        }
+
+        /**
+         * Formats YYYY-MM-DD to DD/MM/YYYY
+         */
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        /**
+         * Formats 24-hour HH:MM to 12-hour hh:mm AM/PM
+         */
+        function formatTime(timeStr) {
+            if (!timeStr) return '';
+            const [hours, minutes] = timeStr.split(':');
+            let h = parseInt(hours, 10);
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            h = h % 12 || 12;
+            return `${h.toString().padStart(2, '0')}:${minutes} ${ampm}`;
+        }
+
+        /**
+         * Updates all elements matching [data-bind="key"]
+         */
+        function bindText(key, value) {
+            document.querySelectorAll(`[data-bind="${key}"]`).forEach(el => {
+                el.textContent = value;
+            });
+        }
+
+        /**
+         * Syncs all form fields to both copies of the gate pass
+         */
+        function syncForm() {
+            bindText('srNo', document.getElementById('srNo').value);
+            bindText('dateFormatted', formatDate(document.getElementById('dateInput').value));
+            bindText('timeFormatted', formatTime(document.getElementById('timeInput').value));
+            bindText('company', document.getElementById('company').value);
+            bindText('project', document.getElementById('project').value);
+            bindText('siteEngg', document.getElementById('siteEngg').value);
+            bindText('mobNo', document.getElementById('mobNo').value);
+            bindText('allowMr', document.getElementById('allowMr').value);
+            bindText('ofMs', document.getElementById('ofMs').value);
+            bindText('sigCarried', document.getElementById('sigCarried').value);
+            bindText('sigSecurity', document.getElementById('sigSecurity').value);
+            bindText('sigEngg', document.getElementById('sigEngg').value);
+
+            const movement = document.querySelector('input[name="movement"]:checked')?.value || 'OUT';
+            document.querySelectorAll('[data-check="IN"]').forEach(el => {
+                el.innerHTML = movement === 'IN' ? '&#10003;' : '';
+            });
+            document.querySelectorAll('[data-check="OUT"]').forEach(el => {
+                el.innerHTML = movement === 'OUT' ? '&#10003;' : '';
+            });
+        }
+
+        /**
+         * Sets today's date and current time as defaults
+         */
+        function setDefaultDateTime() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            document.getElementById('dateInput').value = `${yyyy}-${mm}-${dd}`;
+
+            const hh = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('timeInput').value = `${hh}:${min}`;
+        }
+
+        // Event Listeners on startup
+        document.addEventListener('DOMContentLoaded', () => {
+            initMaterialRows();
+            setDefaultDateTime();
+            syncForm();
+
+            // Listen to all text/date/time/radio inputs
+            const form = document.getElementById('gatePassForm');
+            form.addEventListener('input', syncForm);
+            form.addEventListener('change', syncForm);
+
+            // Reset button keeps Company & Project prefilled
+            document.getElementById('resetBtn').addEventListener('click', () => {
+                form.reset();
+                document.getElementById('company').value = 'Johnson Controls (I) Pvt. Ltd.';
+                document.getElementById('project').value = 'Triune Lumina, Noida';
+                setDefaultDateTime();
+                // Clear table cells
+                document.querySelectorAll('[data-cell]').forEach(td => td.textContent = '');
+                syncForm();
+            });
+
+            // Optional Background Image Upload Handler
+            const bgUpload = document.getElementById('bgImageUpload');
+            const clearBgBtn = document.getElementById('clearBgBtn');
+            const passCopies = document.querySelectorAll('.pass-copy');
+
+            bgUpload.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    passCopies.forEach(copy => {
+                        copy.style.backgroundImage = `url(${event.target.result})`;
+                    });
+                    clearBgBtn.classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            });
+
+            clearBgBtn.addEventListener('click', () => {
+                passCopies.forEach(copy => {
+                    copy.style.backgroundImage = '';
+                });
+                bgUpload.value = '';
+                clearBgBtn.classList.add('hidden');
+            });
+        });
+    </script>
+</body>
+</html>
